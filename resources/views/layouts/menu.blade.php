@@ -1,24 +1,33 @@
 @php
     $user = auth()->user();
 
-    // 1. Calcul des Attentes (Rouge)
-    $queryPending = \App\Models\Document::where('status', 'pending');
+    // 1. Initialisation
+    $totalPending = 0;
+    $totalRejected = 0;
 
-    // 2. Calcul des Rejetés (Orange/Warning)
-    $queryRejected = \App\Models\Document::where('status', 'rejected');
+    // 2. Logique pour les Attentes (Uniquement pour ceux qui VALIDENT)
+    if ($user->hasAnyRole(['Administrateur système', 'Directeur général', 'Directeur de direction', 'Chef de service'])) {
+        $queryPending = \App\Models\Document::where('status', 'pending');
 
-    // Appliquer les filtres de visibilité selon le rôle
-    if (!$user->hasAnyRole(['Administrateur système', 'Directeur général'])) {
-        if ($user->hasRole('Directeur de direction')) {
-            $queryPending->where('department_id', $user->department_id);
-            $queryRejected->where('department_id', $user->department_id);
-        } else {
-            $queryPending->where('service_id', $user->service_id);
-            $queryRejected->where('service_id', $user->service_id);
+        if (!$user->hasAnyRole(['Administrateur système', 'Directeur général'])) {
+            if ($user->hasRole('Directeur de direction')) {
+                $queryPending->where('department_id', $user->department_id);
+            } else {
+                $queryPending->where('service_id', $user->service_id);
+            }
         }
+        $totalPending = $queryPending->count();
     }
 
-    $totalPending = $queryPending->count();
+    // 3. Logique pour les Rejets (Sophie voit uniquement les siens pour les corriger)
+    $queryRejected = \App\Models\Document::where('status', 'rejected');
+
+    if (!$user->hasAnyRole(['Administrateur système', 'Directeur général'])) {
+        // Pour Sophie et les autres, on ne montre que les documents qu'ils ont eux-mêmes créés
+        // ou ceux de leur service si tu préfères. Ici, on cible ses propres erreurs :
+        $queryRejected->where('user_id', $user->id);
+    }
+
     $totalRejected = $queryRejected->count();
 @endphp
 
@@ -29,9 +38,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title')</title>
+    <title>{{ $appConfig->app_name ?? 'Gestion d\'Archivage' }} @yield('title')</title>
     <!-- Logo -->
-    <link href="" rel="icon">
+    <link rel="icon" type="image/x-icon" href="{{Storage::url($appConfig->app_logo)}}">
     <!-- Google Font: Source Sans Pro -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
     <!-- Font Awesome -->
@@ -52,6 +61,16 @@
     <link rel="stylesheet" href="{{asset('admin/plugins/daterangepicker/daterangepicker.css')}}">
     <!-- summernote -->
     <link rel="stylesheet" href="{{asset('admin/plugins/summernote/summernote-bs4.min.css')}}">
+    <style>
+    canvas {
+        width: 100% !important;
+        height: 200px !important;
+        cursor: crosshair;
+        touch-action: none; /* Important pour mobile */
+        border: 1px solid #ccc;
+        border-radius: 4px;
+    }
+    </style>
     @yield('header')
 </head>
 
@@ -77,121 +96,9 @@
 
             <!-- Right navbar links -->
             <ul class="navbar-nav ml-auto">
-                <!-- Navbar Search -->
-                <li class="nav-item">
-                    <a class="nav-link" data-widget="navbar-search" href="#" role="button">
-                        <i class="fas fa-search"></i>
-                    </a>
-                    <div class="navbar-search-block">
-                        <form class="form-inline">
-                            <div class="input-group input-group-sm">
-                                <input class="form-control form-control-navbar" type="search" placeholder="Search" aria-label="Search">
-                                <div class="input-group-append">
-                                    <button class="btn btn-navbar" type="submit">
-                                        <i class="fas fa-search"></i>
-                                    </button>
-                                    <button class="btn btn-navbar" type="button" data-widget="navbar-search">
-                                        <i class="fas fa-times"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </li>
-
-                <!-- Messages Dropdown Menu -->
-                <li class="nav-item dropdown">
-                    <a class="nav-link" data-toggle="dropdown" href="#">
-                        <i class="far fa-comments"></i>
-                        <span class="badge badge-danger navbar-badge">3</span>
-                    </a>
-                    <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
-                        <a href="#" class="dropdown-item">
-                            <!-- Message Start -->
-                            <div class="media">
-                                <img src="dist/img/user1-128x128.jpg" alt="User Avatar" class="img-size-50 mr-3 img-circle">
-                                <div class="media-body">
-                                    <h3 class="dropdown-item-title">
-                                        Brad Diesel
-                                        <span class="float-right text-sm text-danger"><i class="fas fa-star"></i></span>
-                                    </h3>
-                                    <p class="text-sm">Call me whenever you can...</p>
-                                    <p class="text-sm text-muted"><i class="far fa-clock mr-1"></i> 4 Hours Ago</p>
-                                </div>
-                            </div>
-                            <!-- Message End -->
-                        </a>
-                        <div class="dropdown-divider"></div>
-                        <a href="#" class="dropdown-item">
-                            <!-- Message Start -->
-                            <div class="media">
-                                <img src="dist/img/user8-128x128.jpg" alt="User Avatar" class="img-size-50 img-circle mr-3">
-                                <div class="media-body">
-                                    <h3 class="dropdown-item-title">
-                                        John Pierce
-                                        <span class="float-right text-sm text-muted"><i class="fas fa-star"></i></span>
-                                    </h3>
-                                    <p class="text-sm">I got your message bro</p>
-                                    <p class="text-sm text-muted"><i class="far fa-clock mr-1"></i> 4 Hours Ago</p>
-                                </div>
-                            </div>
-                            <!-- Message End -->
-                        </a>
-                        <div class="dropdown-divider"></div>
-                        <a href="#" class="dropdown-item">
-                            <!-- Message Start -->
-                            <div class="media">
-                                <img src="dist/img/user3-128x128.jpg" alt="User Avatar" class="img-size-50 img-circle mr-3">
-                                <div class="media-body">
-                                    <h3 class="dropdown-item-title">
-                                        Nora Silvester
-                                        <span class="float-right text-sm text-warning"><i class="fas fa-star"></i></span>
-                                    </h3>
-                                    <p class="text-sm">The subject goes here</p>
-                                    <p class="text-sm text-muted"><i class="far fa-clock mr-1"></i> 4 Hours Ago</p>
-                                </div>
-                            </div>
-                            <!-- Message End -->
-                        </a>
-                        <div class="dropdown-divider"></div>
-                        <a href="#" class="dropdown-item dropdown-footer">See All Messages</a>
-                    </div>
-                </li>
-                <!-- Notifications Dropdown Menu -->
-                <li class="nav-item dropdown">
-                    <a class="nav-link" data-toggle="dropdown" href="#">
-                        <i class="far fa-bell"></i>
-                        <span class="badge badge-warning navbar-badge">15</span>
-                    </a>
-                    <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
-                        <span class="dropdown-item dropdown-header">15 Notifications</span>
-                        <div class="dropdown-divider"></div>
-                        <a href="#" class="dropdown-item">
-                            <i class="fas fa-envelope mr-2"></i> 4 new messages
-                            <span class="float-right text-muted text-sm">3 mins</span>
-                        </a>
-                        <div class="dropdown-divider"></div>
-                        <a href="#" class="dropdown-item">
-                            <i class="fas fa-users mr-2"></i> 8 friend requests
-                            <span class="float-right text-muted text-sm">12 hours</span>
-                        </a>
-                        <div class="dropdown-divider"></div>
-                        <a href="#" class="dropdown-item">
-                            <i class="fas fa-file mr-2"></i> 3 new reports
-                            <span class="float-right text-muted text-sm">2 days</span>
-                        </a>
-                        <div class="dropdown-divider"></div>
-                        <a href="#" class="dropdown-item dropdown-footer">See All Notifications</a>
-                    </div>
-                </li>
                 <li class="nav-item">
                     <a class="nav-link" data-widget="fullscreen" href="#" role="button">
                         <i class="fas fa-expand-arrows-alt"></i>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" data-widget="control-sidebar" data-controlsidebar-slide="true" href="#" role="button">
-                        <i class="fas fa-th-large"></i>
                     </a>
                 </li>
             </ul>
@@ -201,20 +108,39 @@
         <!-- Main Sidebar Container -->
         <aside class="main-sidebar sidebar-dark-primary elevation-4">
             <!-- Brand Logo -->
-            <a href="{{route('dashboard')}}" class="brand-link">
-                <img src="{{asset('admin/dist/img/AdminLTELogo.png')}}" alt="Logo-icon" class="brand-image img-circle elevation-3" style="opacity: .8">
-                <span class="brand-text font-weight-light">Gestion d'archives</span>
-            </a>
+            <a href="{{ route('dashboard') }}" class="brand-link">
+                @if($appConfig && $appConfig->app_logo)
+                    <!-- Logo personnalisé RONDS grâce à img-circle et au style CSS -->
+                    <img src="{{ asset('storage/' . $appConfig->app_logo) }}"
+                        alt="Logo {{ $appConfig->app_name }}"
+                        class="brand-image img-circle elevation-3"
+                        style="opacity: .8; width: 33px; height: 33px; object-fit: cover;">
+                @else
+                    <!-- Logo par défaut (AdminLTE) -->
+                    <img src="{{ asset('admin/dist/img/AdminLTELogo.png') }}"
+                        alt="Logo-icon"
+                        class="brand-image img-circle elevation-3"
+                        style="opacity: .8">
+                @endif
 
+                <!-- Nom de l'application -->
+                <span class="brand-text font-weight-light">{{ $appConfig->app_name }}</span>
+            </a>
             <!-- Sidebar -->
             <div class="sidebar">
                 <!-- Sidebar user panel (optional) -->
                 <div class="user-panel mt-3 pb-3 mb-3 d-flex">
                     <div class="image">
-                        <img src="{{asset('admin/dist/img/user2-160x160.jpg')}}" class="img-circle elevation-2" alt="User Image">
+                        @if(auth()->check() && auth()->user()->photo)
+                            <!-- Affiche la photo uploadée de l'utilisateur depuis le dossier "storage/profiles/..." -->
+                            <img src="{{ asset('storage/' . auth()->user()->photo) }}" class="brand-image img-circle elevation-3" alt="{{ auth()->user()->name }}" style="opacity: .8; width: 33px; height: 33px; object-fit: cover;">
+                        @else
+                            <!-- Image par défaut (fallback) si l'utilisateur n'a pas encore téléversé de photo -->
+                            <img src="{{ asset('admin/dist/img/user2-160x160.jpg') }}" class="brand-image img-circle elevation-3" alt="Image par défaut" style="width: 100%; height: 100%; object-fit: cover; aspect-ratio: 1/1; border-radius: 50%; display: block;">
+                        @endif
                     </div>
                     <div class="info">
-                        <a href="#" class="d-block" style="white-space: normal; line-height: 1.2;">{{ auth()->user()->name }}</a>
+                        <a href="{{route('dashboard')}}" class="d-block" style="white-space: normal; line-height: 1.2;">{{ auth()->user()->name }}</a>
                     </div>
                 </div>
 
@@ -235,6 +161,15 @@
                     <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
                         <!-- Add icons to the links using the .nav-icon class
                         with font-awesome or any other icon font library -->
+                        <li class="nav-item">
+                            <a href="{{route('profile.index')}}" class="nav-link">
+                                <i class="nav-icon fas fa-user"></i>
+                                <p>
+                                    Profil
+                                    <span class="right badge badge-danger"></span>
+                                </p>
+                            </a>
+                        </li>
                         @can('voir utilisateurs')
                         <li class="nav-item">
                             <a href="{{route('users.index')}}" class="nav-link">
@@ -246,7 +181,6 @@
                             </a>
                         </li>
                         @endcan
-
                         @can('voir structures')
                         <li class="nav-item">
                             <a href="{{route('departments.index')}}" class="nav-link">
@@ -283,17 +217,22 @@
                         @endcan
 
                         <li class="nav-item">
-                            <a href="{{route('documents.index')}}" class="nav-link">
+                            <a href="{{ route('documents.index') }}" class="nav-link {{ Request::is('documents*') ? 'active' : '' }}">
                                 <i class="nav-icon fas fa-archive"></i>
                                 <p>
-                                    Gestion des Archives
+                                    Archives
+                                    {{-- On utilise &nbsp; pour forcer un espace et ml-2 pour la marge --}}
                                     @if($totalPending > 0)
-                                        <span class="right badge badge-warning mr-2 ">
+                                        <span class="badge badge-warning ml-2" style="display: inline-block;">
                                             {{ $totalPending }}
                                         </span>
                                     @endif
+
                                     @if($totalRejected > 0)
-                                        <span class="right badge badge-danger animate__animated animate__pulse animate__infinite mr-2" title="Rejetés">{{ $totalRejected }}</span>
+                                        <span class="badge badge-danger animate__animated animate__pulse animate__infinite ml-2"
+                                            style="display: inline-block;">
+                                            {{ $totalRejected }}
+                                        </span>
                                     @endif
                                 </p>
                             </a>
@@ -308,7 +247,34 @@
                                 </p>
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a href="{{route('logs.signatures')}}" class="nav-link">
+                                <i class=" nav-icon fas fa-history"></i>
+                                <p>
+                                    Logs Signatures
+                                    <span class="right badge badge-danger"></span>
+                                </p>
+                            </a>
+                        </li>
                         @endcan
+                        <li class="nav-item">
+                            <a href="{{route('config.index')}}" class="nav-link">
+                                <i class="nav-icon fas fa-cog"></i>
+                                <p>
+                                    Configurations
+                                    <span class="right badge badge-danger"></span>
+                                </p>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="{{route('documents.shared')}}" class="nav-link">
+                                <i class="nav-icon fas fa-home"></i>
+                                <p>
+                                    Documents Partager
+                                    <span class="right badge badge-danger"></span>
+                                </p>
+                            </a>
+                        </li>
                         <li class="nav-item">
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
@@ -334,10 +300,25 @@
         <!-- /.content-wrapper -->
         @yield('footer')
         <footer class="main-footer">
-            <strong>Copyright &copy; 2014-2021 <a href="https://adminlte.io">AdminLTE.io</a>.</strong>
-            All rights reserved.
+            <strong>
+                Copyright &copy; {{ date('Y') }}
+                @if($appConfig && $appConfig->app_url)
+                    <a href="{{ $appConfig->app_url }}" target="_blank">{{ $appConfig->app_name }}</a>.
+                @else
+                    <span>{{ $appConfig->app_name }}</span>.
+                @endif
+            </strong>
+            <span>{{ $appConfig->footer_text ?? 'Tous droits réservés.' }}</span>
+
+            @if($appConfig && $appConfig->contact_email)
+                <span class="ml-3 d-none d-md-inline text-muted">
+                    | <i class="fas fa-envelope ml-1"></i> Support :
+                    <a href="mailto:{{ $appConfig->contact_email }}">{{ $appConfig->contact_email }}</a>
+                </span>
+            @endif
+
             <div class="float-right d-none d-sm-inline-block">
-                <b>Version</b> 3.2.0
+                <b>Version</b> {{ $appConfig->version_app ?? '1.0.0' }}
             </div>
         </footer>
 
@@ -350,52 +331,122 @@
     <!-- ./wrapper -->
 
     <!-- jQuery -->
-    <script src="{{asset('admin/plugins/jquery/jquery.min.js')}}"></script>
-    <!-- jQuery UI 1.11.4 -->
-    <script src="{{asset('admin/plugins/jquery-ui/jquery-ui.min.js')}}"></script>
-    <!-- Resolve conflict in jQuery UI tooltip with Bootstrap tooltip -->
+        <!-- ==========================================
+        SCRIPTS VITAUX (À conserver partout)
+        ========================================== -->
+    <!-- jQuery (Obligatoire pour Bootstrap 4 et AdminLTE) -->
+    <script src="{{ asset('admin/plugins/jquery/jquery.min.js') }}"></script>
+
+    <!-- Bootstrap 4 Bundle (Inclut Popper.js indispensable pour les playloads/dropdowns) -->
+    <script src="{{ asset('admin/plugins/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+
+    <!-- Moteur principal AdminLTE (Gère l'ouverture/fermeture du menu, etc.) -->
+    <script src="{{ asset('admin/dist/js/adminlte.js') }}"></script>
+
+
+    <!-- ==========================================
+        SCRIPTS OPTIONNELS (À charger uniquement si nécessaire)
+        ========================================== -->
+    {{--
+        Décommente ces lignes UNIQUEMENT sur les pages qui en ont besoin
+        (par exemple via une section @yield('scripts'))
+
+    <!-- Pour les champs de date / Datepicker -->
+    <script src="{{ asset('admin/plugins/moment/moment.min.js') }}"></script>
+    <script src="{{ asset('admin/plugins/daterangepicker/daterangepicker.js') }}"></script>
+    <script src="{{ asset('admin/plugins/tempusdominus-bootstrap-4/js/tempusdominus-bootstrap-4.min.js') }}"></script>
+
+    <!-- Pour l'éditeur de texte enrichi -->
+    <script src="{{ asset('admin/plugins/summernote/summernote-bs4.min.js') }}"></script>
+
+    <!-- Barre de défilement personnalisée si activée dans le menu -->
+    <script src="{{ asset('admin/plugins/overlayScrollbars/js/jquery.overlayScrollbars.min.js') }}"></script>
+    --}}
+
+
+    <!-- ==========================================
+        SCRIPTS APPLICATIFS
+        ========================================== -->
     <script>
-        $.widget.bridge('uibutton', $.ui.button)
-    </script>
-    <!-- Bootstrap 4 -->
-    <script src="{{asset('admin/plugins/bootstrap/js/bootstrap.bundle.min.js')}}"></script>
-    <!-- ChartJS -->
-    <script src="{{asset('admin/plugins/chart.js/Chart.min.js')}}"></script>
-    <!-- Sparkline -->
-    <script src="{{asset('admin/plugins/sparklines/sparkline.js')}}"></script>
-    <!-- JQVMap -->
-    <script src="{{asset('admin/plugins/jqvmap/jquery.vmap.min.js')}}"></script>
-    <script src="{{asset('admin/plugins/jqvmap/maps/jquery.vmap.usa.js')}}"></script>
-    <!-- jQuery Knob Chart -->
-    <script src="{{asset('admin/plugins/jquery-knob/jquery.knob.min.js')}}"></script>
-    <!-- daterangepicker -->
-    <script src="{{asset('admin/plugins/moment/moment.min.js')}}"></script>
-    <script src="{{asset('admin/plugins/daterangepicker/daterangepicker.js')}}"></script>
-    <!-- Tempusdominus Bootstrap 4 -->
-    <script src="{{asset('admin/plugins/tempusdominus-bootstrap-4/js/tempusdominus-bootstrap-4.min.js')}}"></script>
-    <!-- Summernote -->
-    <script src="{{asset('admin/plugins/summernote/summernote-bs4.min.js')}}"></script>
-    <!-- overlayScrollbars -->
-    <script src="{{asset('admin/plugins/overlayScrollbars/js/jquery.overlayScrollbars.min.js')}}"></script>
-    <!-- AdminLTE App -->
-    <script src="{{asset('admin/dist/js/adminlte.js')}}"></script>
-    <!-- AdminLTE for demo purposes -->
-    <script src="{{asset('admin/dist/js/demo.js')}}"></script>
-    <!-- AdminLTE dashboard demo (This is only for demo purposes) -->
-    <script src="{{asset('admin/dist/js/pages/dashboard.js')}}"></script>
-    <script>
+        // Sécurité : Gestion du timeout de la session
         // config('session.lifetime') est en minutes (ex: 30)
-        // 30 minutes * 60 secondes * 1000 millisecondes = 1 800 000 ms
         const lifetimeMinutes = parseInt("{{ config('session.lifetime') }}");
         const sessionLifetime = lifetimeMinutes * 60 * 1000;
 
         if (!isNaN(sessionLifetime) && sessionLifetime > 0) {
             setTimeout(function() {
-                // On redirige vers le login avec le paramètre de raison
+                // Redirection vers le login avec le paramètre de raison
                 window.location.href = "{{ route('login') }}?reason=timeout";
             }, sessionLifetime);
         }
     </script>
+    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
+<script>
+    let pads = {};
+
+    $('.modal').on('shown.bs.modal', function (e) {
+        // On récupère l'ID du document depuis l'ID de la modal
+        let modalId = $(this).attr('id');
+        let docId = modalId.split('-').pop();
+        let canvas = document.getElementById('signature-pad-' + docId);
+
+        if (canvas) {
+            // 1. Initialisation du Pad
+            if (!pads[docId]) {
+                pads[docId] = new SignaturePad(canvas, {
+                    backgroundColor: 'rgb(255, 255, 255)',
+                    penColor: 'rgb(0, 0, 0)'
+                });
+            }
+
+            // 2. CORRECTION DU DÉCALAGE
+            // On ajuste la résolution interne du canvas à sa taille réelle affichée
+            resizeCanvas(canvas, pads[docId]);
+        }
+    });
+
+    // Fonction vitale pour synchroniser le curseur et le tracé
+    function resizeCanvas(canvas, pad) {
+        // Cette ligne permet de gérer les écrans haute résolution (Retina/4K)
+        const ratio =  Math.max(window.devicePixelRatio || 1, 1);
+
+        // On ajuste les dimensions internes du canvas
+        canvas.width = canvas.offsetWidth * ratio;
+        canvas.height = canvas.offsetHeight * ratio;
+
+        // On met à l'échelle le contexte de dessin
+        canvas.getContext("2d").scale(ratio, ratio);
+
+        // On vide le pad car le redimensionnement efface le contenu
+        pad.clear();
+    }
+
+    function clearSignature(docId) {
+        if (pads[docId]) {
+            pads[docId].clear();
+        }
+    }
+
+    function saveSignature(docId, event) {
+        event.preventDefault();
+
+        if (!pads[docId] || pads[docId].isEmpty()) {
+            alert("Veuillez fournir une signature.");
+            return;
+        }
+
+        // Récupération du Base64
+        let data = pads[docId].toDataURL();
+        let inputHidden = document.getElementById('signature-data-' + docId);
+        let form = document.getElementById('form-signature-' + docId);
+
+        if (inputHidden && form) {
+            inputHidden.value = data;
+            form.submit();
+        }
+    }
+</script>
+
     @stack('scripts')
 </body>
 

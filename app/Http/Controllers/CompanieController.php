@@ -10,9 +10,23 @@ class CompanieController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $companies = Companie::withCount('departments')->paginate(10);
+        // On initialise la requête en incluant le décompte des départements
+        $query = Companie::withCount('departments');
+
+        // --- BARRE DE RECHERCHE ---
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('registration_number', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        // Récupération des entreprises paginées (par 10) en conservant la recherche dans les liens de page
+        $companies = $query->latest()->paginate(10)->withQueryString();
 
         return view('companies.index', compact('companies'));
     }
@@ -23,9 +37,8 @@ class CompanieController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name'=> 'required|string|max:255',
-            'registration_number' => 'required|string|unique:companies',
-            'email' => 'nullable|string|unique:companies',
+            'name' => 'required|string|max:255',
+            'email' => 'nullable|string|unique:companies,email',
             'address' => 'nullable|string|max:255',
             'phone' => 'nullable|string'
         ]);
@@ -39,9 +52,8 @@ class CompanieController extends Controller
     public function update(Request $request, Companie $companie)
     {
         $data = $request->validate([
-            'name'=> 'required|string|max:255',
-            'registration_number' => 'required|string|unique:companies',
-            'email' => 'nullable|string|unique:companies',
+            'name' => 'required|string|max:255',
+            'email' => 'nullable|string|unique:companies,email',
             'address' => 'nullable|string|max:255',
             'phone' => 'nullable|string'
         ]);
@@ -51,7 +63,7 @@ class CompanieController extends Controller
 
     public function destroy(Companie $companie)
     {
-        if($companie->departments()->count() >0 ){
+        if ($companie->departments()->count() > 0) {
             return back()->with('error', 'Suppression impossible : cette entreprise possède des départements.');
         }
         $companie->delete();

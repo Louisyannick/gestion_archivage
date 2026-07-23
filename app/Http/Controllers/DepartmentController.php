@@ -14,22 +14,38 @@ class DepartmentController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
-    {
-        $user = User::find(Auth::id() ?? 1);
-        // On commence la requête avec la relation
+    public function index(Request $request)
+{
+    // Récupération sécurisée de l'utilisateur connecté
+    $user = User::find(Auth::id() ?? 1);
+    
+    // Initialisation de la requête avec la relation vers les entreprises
     $query = Department::with('companies');
 
-    // --- LOGIQUE DE SÉCURITÉ ---
+    // --- 1. LOGIQUE DE SÉCURITÉ (RÔLES) ---
     if (!$user->hasAnyRole(['Administrateur système', 'Directeur général', 'Président / Ministre'])) {
-        // Si c'est un Directeur ou un Chef de service, il ne voit que SON département
+        // Si c'est un Directeur ou un Chef de service, il ne voit QUE son département
         $query->where('id', $user->department_id);
     }
 
-    $departments = $query->paginate(10);
-    $companies = Companie::all();
-        return view('departments.index', compact('departments', 'companies'));
+    // --- 2. BARRE DE RECHERCHE ---
+    // La recherche s'applique au sein du périmètre déjà sécurisé plus haut
+    if ($request->filled('search')) {
+        $search = $request->search;
+        $query->where(function($q) use ($search) {
+            $q->where('name', 'LIKE', "%{$search}%")
+              ->orWhere('code', 'LIKE', "%{$search}%");
+        });
     }
+
+    // Récupération des départements paginés en conservant la recherche au fil des pages
+    $departments = $query->latest()->paginate(10)->withQueryString();
+    
+    // Chargement de toutes les entreprises pour le modal de création
+    $companies = Companie::all();
+
+    return view('departments.index', compact('departments', 'companies'));
+}
 
     /**
      * Store a newly created resource in storage.
@@ -38,14 +54,15 @@ class DepartmentController extends Controller
     {
         try {
             $data = $request->validate([
-            'name' => 'required|string',
-            'code' => 'required|unique:departments',
-            'company_id' => 'required|exists:companies,id'
-        ]);
-        Department::create($data);
-        return back()->with('success', 'Département créé.');
-        } catch (Exception $e) {
-            dd($e);
+                'name' => 'required|string|max:255',
+                'company_id' => 'required|exists:companies,id'
+            ]);
+
+            Department::create($data);
+
+            return back()->with('success', 'Département créé avec succès.');
+        } catch (\Exception $e) {
+            return back()->withErrors("Erreur lors de la création : " . $e->getMessage());
         }
     }
 
@@ -54,15 +71,20 @@ class DepartmentController extends Controller
      */
     public function update(Request $request, Department $department)
     {
-        $data = $request->validate([
-            'name' => 'required|string',
-            'code' => 'required|unique:departments,code,'.$department->id,
-            'company_id' => 'required|exists:companies,id'
-        ]);
-        $department->update($data);
-        return back()->with('success', 'Département mis à jour.');
-    }
+        try {
+            $data = $request->validate([
+                'name' => 'required|string|max:255',
+                'company_id' => 'required|exists:companies,id'
+            ]);
 
+            // Mise à jour uniquement du nom et de l'entreprise
+            $department->update($data);
+
+            return back()->with('success', 'Département mis à jour avec succès.');
+        } catch (\Exception $e) {
+            return back()->withErrors("Erreur lors de la modification : " . $e->getMessage());
+        }
+    }
     /**
      * Remove the specified resource from storage.
      */

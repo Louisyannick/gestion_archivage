@@ -11,16 +11,19 @@ class RoleSeeder extends Seeder
 {
     public function run(): void
     {
+        // Oublier le cache des permissions Spatie pour repartir sur une base propre
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         // 1. Définir les noms des permissions
         $permissions = [
-        'creer archives',
+            // --- Module Archives ---
+            'creer archives',
             'modifier archives',
             'consulter archives',
             'supprimer archives',
             'telecharger archives',
             'valider archives',
+            'signer archives', // 🌟 Correction de la coquille 'arichives'
             'rejeter archives',
 
             // --- Module Utilisateurs ---
@@ -35,7 +38,7 @@ class RoleSeeder extends Seeder
             'modifier structures',
             'supprimer structures',
 
-            // --- Module Configuration Entreprise ---
+            // --- Module Configuration Entreprise & Audit ---
             'gerer entreprise',
             'voir logs activite',
         ];
@@ -44,7 +47,7 @@ class RoleSeeder extends Seeder
             Permission::findOrCreate($name, 'web');
         }
 
-        // 2. Création des Rôles spécifiques
+        // 2. Création des Rôles spécifiques conformes à la hiérarchie
         $adminSysteme = Role::findOrCreate('Administrateur système', 'web');
         $dg           = Role::findOrCreate('Directeur général', 'web');
         $supervision  = Role::findOrCreate('Président / Ministre', 'web');
@@ -53,51 +56,53 @@ class RoleSeeder extends Seeder
         $secretaire   = Role::findOrCreate('Secrétaire', 'web');
         $agent        = Role::findOrCreate('Agent administratif', 'web');
 
-        // 3. Attribution des Permissions
+        // 3. Attribution des Permissions selon le niveau hiérarchique
 
-       // 3. Attribution des Permissions
-
-        // --- ADMIN SYSTEME ---
-        // Accès total absolu
+        // --- ADMINISTRATEUR SYSTÈME ---
+        // Accès total absolu (Configuration, Users, Structures et Logs)
         $adminSysteme->syncPermissions(Permission::all());
 
-        // --- DIRECTEUR GÉNÉRAL & MINISTRE ---
-        // Ils voient tout le monde et toutes les structures, mais ne créent pas forcément les users techniques
+        // --- DIRECTEUR GÉNÉRAL ---
+        // Pouvoir décisionnel suprême : Validation, Rejet et Signature
         $dg->givePermissionTo([
-            'consulter archives', 'telecharger archives', 'valider archives', 'rejeter archives',
+            'consulter archives', 'telecharger archives', 'valider archives', 'rejeter archives', 'signer archives',
             'voir utilisateurs', 'voir structures', 'voir logs activite'
         ]);
 
+        // --- PRÉSIDENT D’ENTREPRISE / MINISTRE ---
+        // Accès de supervision pure : Voit et contrôle tout sans interférer dans la production directe
         $supervision->givePermissionTo([
             'consulter archives', 'telecharger archives',
             'voir utilisateurs', 'voir structures', 'voir logs activite'
         ]);
 
         // --- DIRECTEUR DE DIRECTION ---
-        // Il gère son personnel et voit les structures de son niveau
+        // Gestion de sa direction : Production, Validation et Signature à son niveau d'ordonnancement
         $directeur->givePermissionTo([
-            'creer archives', 'modifier archives', 'consulter archives', 'telecharger archives', 'valider archives', 'rejeter archives',
-            'voir utilisateurs', 'modifier utilisateurs', // Pour gérer ses subordonnés
+            'creer archives', 'modifier archives', 'consulter archives', 'telecharger archives', 'valider archives', 'rejeter archives', 'signer archives',
+            'voir utilisateurs', 'modifier utilisateurs', // Pour manager ses subordonnés
             'voir structures'
         ]);
 
         // --- CHEF DE SERVICE ---
+        // Validation intermédiaire et gestion opérationnelle (Pas de droit de signature finale)
         $chefService->givePermissionTo([
             'creer archives', 'modifier archives', 'consulter archives', 'telecharger archives', 'valider archives', 'rejeter archives',
             'voir utilisateurs', 'voir structures'
         ]);
 
         // --- SECRÉTAIRE ---
+        // Préparation, numérisation et routage des documents
         $secretaire->givePermissionTo([
             'creer archives', 'modifier archives', 'consulter archives', 'telecharger archives',
             'voir utilisateurs', 'voir structures'
         ]);
 
         // --- AGENT ADMINISTRATIF ---
+        // Consultation et versement de documents de base
         $agent->givePermissionTo([
             'creer archives', 'consulter archives', 'telecharger archives',
-            'voir utilisateurs' // Pour pouvoir sélectionner un destinataire par exemple
+            'voir utilisateurs'
         ]);
     }
 }
-

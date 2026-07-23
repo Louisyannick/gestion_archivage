@@ -14,9 +14,11 @@ return new class extends Migration
         Schema::create('document_versions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('document_id')->constrained()->onDelete('cascade');
-            $table->string('file_path');
+            $table->string('file_path')->nullable();
             $table->string('version_number');
+            $table->text('notes')->nullable();
             $table->foreignId('user_id')->constrained(); // Qui a fait la version
+            $table->softDeletes();
             $table->timestamps();
         });
     }

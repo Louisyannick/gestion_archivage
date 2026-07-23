@@ -7,8 +7,8 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>Gestion d'archivage | Page de connexion</title>
-
+    <title>{{ $appConfig->app_name ?? 'Gestion d\'Archivage' }} | Page de connexion</title>
+    <link rel="icon" type="image/x-icon" href="{{Storage::url($appConfig->app_logo)}}">
     <!-- Google Font: Source Sans Pro -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
     <!-- Font Awesome -->
@@ -22,9 +22,24 @@
 
 <body class="hold-transition login-page">
     <div class="login-box">
-        <div class="login-logo">
-            <a href=""><b>LOGIN</b></a>
-        </div>
+        <div class="login-logo d-flex flex-column align-items-center mb-3">
+            <a href="{{ route('dashboard') }}" class="d-block mb-2">
+                @if($appConfig && $appConfig->app_logo)
+                    <!-- Logo personnalisé rond -->
+                    <img src="{{ asset('storage/' . $appConfig->app_logo) }}"
+                            alt="Logo {{ $appConfig->app_name }}"
+                            class="img-circle elevation-2 shadow-sm"
+                            style="width: 70px; height: 70px; object-fit: cover;">
+                @else
+                    <!-- Logo par défaut si aucun n'est configuré -->
+                    <img src="{{ asset('admin/dist/img/AdminLTELogo.png') }}"
+                            alt="Logo-icon"
+                            class="img-circle elevation-2"
+                            style="width: 70px; height: 70px;">
+                @endif
+            </a>
+            <a href=""><b>{{ $appConfig->app_name ?? 'LOGIN' }}</b></a>
+            </div>
         <!-- /.login-logo -->
         <div class="card">
             <div class="card-body login-card-body">
@@ -103,6 +118,12 @@
             </div>
             <!-- /.login-card-body -->
         </div>
+        <p class="mb-0 text-center mt-3 small">
+            <span class="text-muted">Besoin d'aide ? Contactez le support :</span><br>
+            <a href="mailto:{{ $appConfig->contact_email }}" class="text-primary font-weight-bold">
+                <i class="fas fa-envelope mr-1"></i> {{ $appConfig->contact_email }}
+            </a>
+        </p>
     </div>
     <!-- /.login-box -->
 

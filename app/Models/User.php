@@ -9,6 +9,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Traits\HasRoles;
+use Spatie\Activitylog\Traits\LogsActivity; // 1. Importer le Trait Spatie
+use Spatie\Activitylog\LogOptions;
 
 class User extends Authenticatable
 {
@@ -16,6 +18,8 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
     use SoftDeletes;
     use HasRoles;
+    use LogsActivity;
+
 
     /**
      * The attributes that are mass assignable.
@@ -26,16 +30,33 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'address',
+        'number',
+        'date_naiss',
+        'photo',
         'role',
         'department_id',
         'service_id',
         'job_title'
     ];
+        protected $casts = [
+        'date_naiss' => 'date',
+    ];
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logAll()
+            ->logExcept(['password', 'remember_token']) // Sécurité : Ne jamais logger le mot de passe
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('users')
+            ->setDescriptionForEvent(fn(string $eventName) => "Utilisateur {$this->name} ({$this->email}) {$eventName}");
+    }
     public function isOnline()
         {
             return DB::table('sessions')
                 ->where('user_id', $this->id)
-                ->where('last_activity', '>', now()->subMinutes(5)->getTimestamp())
+                ->where('last_activity', '>', now()->subMinutes(15)->getTimestamp())
                 ->exists();
         }
     public function department() {
@@ -47,6 +68,10 @@ class User extends Authenticatable
         }
         public function service() {
     return $this->belongsTo(Service::class, 'service_id');
+}
+public function activities()
+{
+    return $this->morphMany(ActivityLog::class, 'loggable');
 }
 
 // Accès indirect à l'Entreprise (via le département)

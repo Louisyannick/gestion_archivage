@@ -14,13 +14,16 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
-        // 1. Nettoyage radical du stockage privé pour repartir à neuf
-        $path = storage_path('app/private/documents');
-        if (File::exists($path)) {
-            File::cleanDirectory($path);
-        } else {
-            File::makeDirectory($path, 0755, true);
+        if (Storage::disk('public')->exists('signatures')) {
+        Storage::disk('public')->deleteDirectory('signatures');
         }
+        if (Storage::disk('local')->exists('private/documents')) {
+            Storage::disk('local')->deleteDirectory('private/documents');
+        }
+
+        // Récréer les dossiers vides pour les prochains uploads
+        Storage::disk('public')->makeDirectory('signatures');
+        Storage::disk('local')->makeDirectory('private/documents');
 
         // 2. Appel des seeders dans l'ordre hiérarchique strict
         $this->call([
