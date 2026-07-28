@@ -12,10 +12,10 @@ class CompanieController extends Controller
      */
     public function index(Request $request)
     {
-        // On initialise la requête en incluant le décompte des départements
+        
         $query = Companie::withCount('departments');
 
-        // --- BARRE DE RECHERCHE ---
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -25,7 +25,7 @@ class CompanieController extends Controller
             });
         }
 
-        // Récupération des entreprises paginées (par 10) en conservant la recherche dans les liens de page
+
         $companies = $query->latest()->paginate(10)->withQueryString();
 
         return view('companies.index', compact('companies'));

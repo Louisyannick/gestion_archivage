@@ -124,10 +124,24 @@
 </section>
 <section class="content">
     <div class="container-fluid">
+        <div class="row mb-3 align-items-center">
+            <div class="col-md-6">
+                <h4 class="m-0 fw-bold">Statistiques des Documents</h4>
+            </div>
+            <div class="col-md-6 text-md-right text-end">
+                <form method="GET" action="{{ route('dashboard') }}" id="periodForm" class="d-inline-block">
+                    <select name="period" class="form-control form-control-sm font-weight-bold" onchange="document.getElementById('periodForm').submit();">
+                        <option value="week" {{ $period == 'week' ? 'selected' : '' }}>Cette semaine (par jour)</option>
+                        <option value="month" {{ $period == 'month' ? 'selected' : '' }}>Cette année (par mois)</option>
+                        <option value="year" {{ $period == 'year' ? 'selected' : '' }}>Historique global (par année)</option>
+                    </select>
+                </form>
+            </div>
+        </div>
         <div class="row">
-
             <div class="col-md-6">
                 <div class="card card-info">
+                    <!-- Filtre Période -->
                     <div class="card-header">
                         <h3 class="card-title">Line Chart</h3>
                         <div class="card-tools">
@@ -291,18 +305,23 @@
 <script>
     document.addEventListener("DOMContentLoaded", function() {
 
-        // 1. Initialisation du Line Chart
-        var lineChartCanvas = document.getElementById('lineChart').getContext('2d');
-        new Chart(lineChartCanvas, {
+        const lineLabels = @json($lineChartLabels);
+        const lineData   = @json($lineChartData);
+        const barLabels  = @json($barChartLabels);
+        const barData    = @json($barChartData);
+
+        // 1. Line Chart (Adaptatif selon la période)
+        new Chart(document.getElementById('lineChart').getContext('2d'), {
             type: 'line',
             data: {
-                labels: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+                labels: lineLabels,
                 datasets: [{
-                    label: 'Documents Créés',
-                    backgroundColor: 'rgba(23, 162, 184, 0.2)',
+                    label: 'Nombre de documents',
+                    backgroundColor: 'rgba(23, 162, 184, 0.15)',
                     borderColor: 'rgba(23, 162, 184, 1)',
-                    pointRadius: 3,
-                    data: [15, 25, 10, 30, 18, 5, 2],
+                    borderWidth: 2,
+                    pointRadius: 4,
+                    data: lineData,
                     fill: true,
                     tension: 0.3
                 }]
@@ -310,35 +329,27 @@
             options: {
                 maintainAspectRatio: false,
                 responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true
-                    }
-                }
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
             }
         });
 
-        // 2. Initialisation du Bar Chart
-        var barChartCanvas = document.getElementById('barChart').getContext('2d');
-        new Chart(barChartCanvas, {
+        // 2. Bar Chart
+        new Chart(document.getElementById('barChart').getContext('2d'), {
             type: 'bar',
             data: {
-                labels: ['Ressources Humaines', 'Comptabilité', 'Logistique', 'Juridique'],
+                labels: barLabels,
                 datasets: [{
                     label: 'Volume par Direction',
                     backgroundColor: 'rgba(40, 167, 69, 0.8)',
                     borderColor: 'rgba(40, 167, 69, 1)',
-                    data: [35, 48, 20, 31]
+                    borderWidth: 1,
+                    data: barData
                 }]
             },
             options: {
                 maintainAspectRatio: false,
                 responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true
-                    }
-                }
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
             }
         });
     });

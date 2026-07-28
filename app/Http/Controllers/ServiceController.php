@@ -15,21 +15,19 @@ class ServiceController extends Controller
      */
     public function index(Request $request)
 {
-    // Récupération de l'utilisateur connecté de manière sécurisée
+
     $user = User::find(Auth::id() ?? 1);
 
-    // Charge les relations en cascade : Service -> Département -> Entreprise
+
     $query = Service::with('department.companies');
 
-    // --- 1. LOGIQUE DE SÉCURITÉ ---
-    // Si l'utilisateur n'est pas un profil d'administration globale
+
     if (!$user->hasAnyRole(['Administrateur système', 'Directeur général', 'Président / Ministre'])) {
-        // Restriction stricte au département de l'utilisateur connecté
+
         $query->where('department_id', $user->department_id);
     }
 
-    // --- 2. BARRE DE RECHERCHE ---
-    // On applique la recherche sur la requête déjà sécurisée par les rôles
+  
     if ($request->filled('search')) {
         $search = $request->search;
         $query->where(function($q) use ($search) {

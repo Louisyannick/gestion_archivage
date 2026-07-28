@@ -15,7 +15,6 @@ class DepartmentSeeder extends Seeder
     {
         $company = Companie::first();
 
-        // On définit les départements avec leurs codes respectifs
         $depts = [
             ['name' => 'Direction des Finances', 'code' => 'FIN'],
             ['name' => 'Ressources Humaines', 'code' => 'RH'],
@@ -25,7 +24,7 @@ class DepartmentSeeder extends Seeder
         foreach ($depts as $dept) {
             Department::create([
                 'name' => $dept['name'],
-                'code' => $dept['code'], // <-- Ajout du code obligatoire
+                'code' => $dept['code'],
                 'company_id' => $company->id,
             ]);
         }

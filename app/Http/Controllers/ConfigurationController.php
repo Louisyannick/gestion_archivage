@@ -11,7 +11,7 @@ class ConfigurationController extends Controller
     public function index()
     {
         $config = Configuration::firstOrCreate(['id' => 1]);
-        
+
         return view('configuration.index', compact('config'));
     }
     public function update(Request $request)
@@ -27,13 +27,12 @@ class ConfigurationController extends Controller
             'app_logo'      => 'nullable|image|mimes:jpeg,png,jpg,svg|max:2048', // Max 2Mo
         ]);
 
-        // Gestion du logo
+
         if ($request->hasFile('app_logo')) {
-            // On supprime l'ancien logo s'il existe
+
             if ($config->app_logo) {
                 Storage::disk('public')->delete($config->app_logo);
             }
-            // On stocke le nouveau logo dans le dossier public/logos
             $data['app_logo'] = $request->file('app_logo')->store('logos', 'public');
         }
 

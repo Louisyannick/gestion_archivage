@@ -14,15 +14,14 @@ class ServiceSeeder extends Seeder
      */
    public function run(): void
     {
-        // On récupère les départements créés précédemment
+
         $deptFinances = Department::where('code', 'FIN')->first();
         $deptRH = Department::where('code', 'RH')->first();
 
-        // --- SERVICES DES FINANCES ---
         if ($deptFinances) {
             Service::create([
                 'name' => 'Comptabilité',
-                'code' => 'COMPTA', // <-- Ajout du code service
+                'code' => 'COMPTA',
                 'department_id' => $deptFinances->id
             ]);
 
@@ -33,7 +32,6 @@ class ServiceSeeder extends Seeder
             ]);
         }
 
-        // --- SERVICES DES RH ---
         if ($deptRH) {
             Service::create([
                 'name' => 'Recrutement',

@@ -66,12 +66,8 @@ protected static function booted()
     public function services() {
         return $this->hasMany(Service::class);
         }
-    public function activities()
-    {
-        return $this->morphMany(ActivityLog::class, 'loggable');
-    }
 
-   public function getActivitylogOptions(): LogOptions
+    public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
             ->logAll()

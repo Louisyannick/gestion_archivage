@@ -16,32 +16,30 @@ class DepartmentController extends Controller
      */
     public function index(Request $request)
 {
-    // Récupération sécurisée de l'utilisateur connecté
+
     $user = User::find(Auth::id() ?? 1);
-    
-    // Initialisation de la requête avec la relation vers les entreprises
+
+
     $query = Department::with('companies');
 
-    // --- 1. LOGIQUE DE SÉCURITÉ (RÔLES) ---
+
     if (!$user->hasAnyRole(['Administrateur système', 'Directeur général', 'Président / Ministre'])) {
-        // Si c'est un Directeur ou un Chef de service, il ne voit QUE son département
+
         $query->where('id', $user->department_id);
     }
 
-    // --- 2. BARRE DE RECHERCHE ---
-    // La recherche s'applique au sein du périmètre déjà sécurisé plus haut
     if ($request->filled('search')) {
         $search = $request->search;
         $query->where(function($q) use ($search) {
             $q->where('name', 'LIKE', "%{$search}%")
-              ->orWhere('code', 'LIKE', "%{$search}%");
+            ->orWhere('code', 'LIKE', "%{$search}%");
         });
     }
 
-    // Récupération des départements paginés en conservant la recherche au fil des pages
+
     $departments = $query->latest()->paginate(10)->withQueryString();
-    
-    // Chargement de toutes les entreprises pour le modal de création
+
+
     $companies = Companie::all();
 
     return view('departments.index', compact('departments', 'companies'));
@@ -77,7 +75,7 @@ class DepartmentController extends Controller
                 'company_id' => 'required|exists:companies,id'
             ]);
 
-            // Mise à jour uniquement du nom et de l'entreprise
+
             $department->update($data);
 
             return back()->with('success', 'Département mis à jour avec succès.');

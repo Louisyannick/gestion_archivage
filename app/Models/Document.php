@@ -170,10 +170,6 @@ class Document extends Model
         return $this->hasMany(DocumentApproval::class);
     }
 
-    public function activities()
-    {
-        return $this->morphMany(ActivityLog::class, 'loggable');
-    }
     public function department()
     {
         return $this->belongsTo(Department::class, 'department_id');

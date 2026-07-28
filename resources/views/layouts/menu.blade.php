@@ -1,11 +1,9 @@
 @php
     $user = auth()->user();
 
-    // 1. Initialisation
     $totalPending = 0;
     $totalRejected = 0;
 
-    // 2. Logique pour les Attentes (Uniquement pour ceux qui VALIDENT)
     if ($user->hasAnyRole(['Administrateur système', 'Directeur général', 'Directeur de direction', 'Chef de service'])) {
         $queryPending = \App\Models\Document::where('status', 'pending');
 
@@ -19,12 +17,9 @@
         $totalPending = $queryPending->count();
     }
 
-    // 3. Logique pour les Rejets (Sophie voit uniquement les siens pour les corriger)
     $queryRejected = \App\Models\Document::where('status', 'rejected');
 
     if (!$user->hasAnyRole(['Administrateur système', 'Directeur général'])) {
-        // Pour Sophie et les autres, on ne montre que les documents qu'ils ont eux-mêmes créés
-        // ou ceux de leur service si tu préfères. Ici, on cible ses propres erreurs :
         $queryRejected->where('user_id', $user->id);
     }
 
@@ -237,6 +232,15 @@
                                 </p>
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a href="{{route('documents.shared')}}" class="nav-link">
+                                <i class="nav-icon fas fa-home"></i>
+                                <p>
+                                    Documents Partager
+                                    <span class="right badge badge-danger"></span>
+                                </p>
+                            </a>
+                        </li>
                         @can('voir logs activite')
                         <li class="nav-item">
                             <a href="{{route('logs.index')}}" class="nav-link">
@@ -256,7 +260,6 @@
                                 </p>
                             </a>
                         </li>
-                        @endcan
                         <li class="nav-item">
                             <a href="{{route('config.index')}}" class="nav-link">
                                 <i class="nav-icon fas fa-cog"></i>
@@ -266,15 +269,7 @@
                                 </p>
                             </a>
                         </li>
-                        <li class="nav-item">
-                            <a href="{{route('documents.shared')}}" class="nav-link">
-                                <i class="nav-icon fas fa-home"></i>
-                                <p>
-                                    Documents Partager
-                                    <span class="right badge badge-danger"></span>
-                                </p>
-                            </a>
-                        </li>
+                        @endcan
                         <li class="nav-item">
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
@@ -381,71 +376,71 @@
         }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
-<script>
-    let pads = {};
+    <script>
+        let pads = {};
 
-    $('.modal').on('shown.bs.modal', function (e) {
-        // On récupère l'ID du document depuis l'ID de la modal
-        let modalId = $(this).attr('id');
-        let docId = modalId.split('-').pop();
-        let canvas = document.getElementById('signature-pad-' + docId);
+        $('.modal').on('shown.bs.modal', function (e) {
+            // On récupère l'ID du document depuis l'ID de la modal
+            let modalId = $(this).attr('id');
+            let docId = modalId.split('-').pop();
+            let canvas = document.getElementById('signature-pad-' + docId);
 
-        if (canvas) {
-            // 1. Initialisation du Pad
-            if (!pads[docId]) {
-                pads[docId] = new SignaturePad(canvas, {
-                    backgroundColor: 'rgb(255, 255, 255)',
-                    penColor: 'rgb(0, 0, 0)'
-                });
+            if (canvas) {
+                // 1. Initialisation du Pad
+                if (!pads[docId]) {
+                    pads[docId] = new SignaturePad(canvas, {
+                        backgroundColor: 'rgb(255, 255, 255)',
+                        penColor: 'rgb(0, 0, 0)'
+                    });
+                }
+
+                // 2. CORRECTION DU DÉCALAGE
+                // On ajuste la résolution interne du canvas à sa taille réelle affichée
+                resizeCanvas(canvas, pads[docId]);
+            }
+        });
+
+        // Fonction vitale pour synchroniser le curseur et le tracé
+        function resizeCanvas(canvas, pad) {
+            // Cette ligne permet de gérer les écrans haute résolution (Retina/4K)
+            const ratio =  Math.max(window.devicePixelRatio || 1, 1);
+
+            // On ajuste les dimensions internes du canvas
+            canvas.width = canvas.offsetWidth * ratio;
+            canvas.height = canvas.offsetHeight * ratio;
+
+            // On met à l'échelle le contexte de dessin
+            canvas.getContext("2d").scale(ratio, ratio);
+
+            // On vide le pad car le redimensionnement efface le contenu
+            pad.clear();
+        }
+
+        function clearSignature(docId) {
+            if (pads[docId]) {
+                pads[docId].clear();
+            }
+        }
+
+        function saveSignature(docId, event) {
+            event.preventDefault();
+
+            if (!pads[docId] || pads[docId].isEmpty()) {
+                alert("Veuillez fournir une signature.");
+                return;
             }
 
-            // 2. CORRECTION DU DÉCALAGE
-            // On ajuste la résolution interne du canvas à sa taille réelle affichée
-            resizeCanvas(canvas, pads[docId]);
+            // Récupération du Base64
+            let data = pads[docId].toDataURL();
+            let inputHidden = document.getElementById('signature-data-' + docId);
+            let form = document.getElementById('form-signature-' + docId);
+
+            if (inputHidden && form) {
+                inputHidden.value = data;
+                form.submit();
+            }
         }
-    });
-
-    // Fonction vitale pour synchroniser le curseur et le tracé
-    function resizeCanvas(canvas, pad) {
-        // Cette ligne permet de gérer les écrans haute résolution (Retina/4K)
-        const ratio =  Math.max(window.devicePixelRatio || 1, 1);
-
-        // On ajuste les dimensions internes du canvas
-        canvas.width = canvas.offsetWidth * ratio;
-        canvas.height = canvas.offsetHeight * ratio;
-
-        // On met à l'échelle le contexte de dessin
-        canvas.getContext("2d").scale(ratio, ratio);
-
-        // On vide le pad car le redimensionnement efface le contenu
-        pad.clear();
-    }
-
-    function clearSignature(docId) {
-        if (pads[docId]) {
-            pads[docId].clear();
-        }
-    }
-
-    function saveSignature(docId, event) {
-        event.preventDefault();
-
-        if (!pads[docId] || pads[docId].isEmpty()) {
-            alert("Veuillez fournir une signature.");
-            return;
-        }
-
-        // Récupération du Base64
-        let data = pads[docId].toDataURL();
-        let inputHidden = document.getElementById('signature-data-' + docId);
-        let form = document.getElementById('form-signature-' + docId);
-
-        if (inputHidden && form) {
-            inputHidden.value = data;
-            form.submit();
-        }
-    }
-</script>
+    </script>
 
     @stack('scripts')
 </body>

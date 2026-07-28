@@ -39,7 +39,7 @@ class User extends Authenticatable
         'service_id',
         'job_title'
     ];
-        protected $casts = [
+    protected $casts = [
         'date_naiss' => 'date',
     ];
     public function getActivitylogOptions(): LogOptions
@@ -53,30 +53,34 @@ class User extends Authenticatable
             ->setDescriptionForEvent(fn(string $eventName) => "Utilisateur {$this->name} ({$this->email}) {$eventName}");
     }
     public function isOnline()
-        {
-            return DB::table('sessions')
-                ->where('user_id', $this->id)
-                ->where('last_activity', '>', now()->subMinutes(15)->getTimestamp())
-                ->exists();
-        }
-    public function department() {
+    {
+        return DB::table('sessions')
+            ->where('user_id', $this->id)
+            ->where('last_activity', '>', now()->subMinutes(15)->getTimestamp())
+            ->exists();
+    }
+    public function department()
+    {
         return $this->belongsTo(Department::class, 'department_id');
-        }
+    }
 
-    public function documents() {
+    public function documents()
+    {
         return $this->hasMany(Document::class);
-        }
-        public function service() {
-    return $this->belongsTo(Service::class, 'service_id');
-}
-public function activities()
-{
-    return $this->morphMany(ActivityLog::class, 'loggable');
-}
+    }
+    public function service()
+    {
+        return $this->belongsTo(Service::class, 'service_id');
+    }
+    public function activities()
+    {
+        return $this->morphMany(ActivityLog::class, 'loggable');
+    }
 
-// Accès indirect à l'Entreprise (via le département)
-public function company() {
-    // On passe par le modèle Department pour atteindre Companie
+    // Accès indirect à l'Entreprise (via le département)
+    public function company()
+    {
+        // On passe par le modèle Department pour atteindre Companie
         return $this->hasOneThrough(Companie::class, Department::class, 'id', 'id', 'department_id', 'company_id');
     }
     /**

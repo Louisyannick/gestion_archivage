@@ -149,7 +149,7 @@
                                 <td>
                                     @if($user->hasRole('Administrateur système'))
                                         <span class="badge badge-danger">Administrateur</span>
-                                    @elseif($user->hasRole('Directeur General'))
+                                    @elseif($user->hasRole('Directeur général'))
                                         <span class="badge badge-warning">Directeur Général</span>
                                     @elseif($user->hasRole('Secrétaire'))
                                         <span class="badge badge-success">Secrétaire</span>
